@@ -1,0 +1,36 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: neurosys-db
+    environment:
+      POSTGRES_USER: neurosys
+      POSTGRES_PASSWORD: neurosys
+      POSTGRES_DB: neurosys
+    ports:
+      - "5432:5432"
+    volumes:
+      - neurosys_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neurosys"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: neurosys-api
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://neurosys:neurosys@db:5432/neurosys
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+volumes:
+  neurosys_pgdata:
